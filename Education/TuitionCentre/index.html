@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuition Centre — Offline Business Website & Software</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#f6f7fb;color:#1f2430}
+a{color:inherit}header{background:linear-gradient(135deg,#364fc7,#22223b);color:#fff;padding:18px 5%}
+nav{display:flex;gap:14px;flex-wrap:wrap;align-items:center}nav b{font-size:22px;margin-right:auto}
+nav button,.btn{background:#fff;color:#222;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;font-weight:700}
+.btn.primary{background:#364fc7;color:#fff}.btn.dark{background:#22223b;color:#fff}.btn.small{padding:6px 10px;font-size:13px}
+.hero{padding:38px 0 26px}.hero h1{font-size:42px;margin:8px 0}.hero p{max-width:760px;line-height:1.6;opacity:.94}
+.badge{display:inline-block;background:rgba(255,255,255,.2);padding:6px 12px;border-radius:999px;font-weight:700}
+main{padding:26px 5%;max-width:1280px;margin:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.card{background:#fff;border-radius:16px;padding:18px;box-shadow:0 4px 18px rgba(0,0,0,.07)}
+.price{font-size:24px;font-weight:800;color:#364fc7}input,select,textarea{width:100%;padding:11px;border:1px solid #ccd;border-radius:10px;margin:6px 0 12px;background:#fff}
+label{font-weight:700;font-size:14px}table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;border-bottom:1px solid #e8eaf2;text-align:left;font-size:14px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tabs button{border:0;border-radius:999px;padding:10px 15px;cursor:pointer;background:#e9ecf5;font-weight:700}
+.tabs button.active{background:#364fc7;color:#fff}.hidden{display:none!important}.stat{font-size:28px;font-weight:800}
+.muted{color:#687086}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+footer{background:#22223b;color:#fff;padding:24px 5%;margin-top:36px}.notice{background:#fff3cd;border:1px solid #ffe08a;padding:12px;border-radius:12px}
+@media print{header,footer,.no-print{display:none!important}main{padding:0}}
+</style></head><body>
+<header>
+<nav><b id="brand"></b>
+<button onclick="showPublic()">Home</button>
+<button onclick="document.getElementById('services').scrollIntoView()">Services</button>
+<button onclick="document.getElementById('order').scrollIntoView()">Order / Booking</button>
+<button onclick="showLogin()">Admin Panel</button></nav>
+<div class="hero"><span class="badge" id="catBadge"></span><h1 id="heroTitle"></h1>
+<p id="heroText"></p><p><b>100% Offline:</b> orders, billing, stock, accounts and reports save safely on this device. No internet needed.</p></div>
+</header>
+<main>
+<section id="publicView">
+<h2 id="services">Our Services & Packages</h2><div class="grid" id="serviceGrid"></div>
+<h2 id="order" style="margin-top:34px">Order / Booking Form</h2>
+<div class="card"><form id="orderForm"><div class="row">
+<div><label>Your Name</label><input name="name" required></div>
+<div><label>Phone</label><input name="phone" required></div>
+<div><label>Select Service</label><select name="service" id="orderService"></select></div>
+<div><label>Quantity</label><input name="qty" type="number" min="1" value="1" required></div>
+</div><label>Address / Details</label><textarea name="details" rows="3"></textarea>
+<button class="btn primary">Submit Order / Booking</button> <span id="orderMsg" class="muted"></span></form></div>
+</section>
+
+<section id="loginView" class="hidden"><div class="card" style="max-width:460px;margin:auto">
+<h2>Admin Login</h2><p class="muted">Default PIN: <b>1234</b> — change it in Settings after login.</p>
+<label>Role</label><select id="role"><option>Admin</option><option>Manager</option><option>Employee</option></select>
+<label>PIN</label><input id="pin" type="password" inputmode="numeric" placeholder="Enter PIN">
+<button class="btn primary" onclick="login()">Login</button> <span id="loginMsg"></span></div></section>
+
+<section id="adminView" class="hidden">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+<h2 style="margin:0">Business Software Panel</h2><span id="roleLabel" class="badge" style="background:#e9ecf5"></span>
+<button class="btn dark no-print" onclick="logout()">Logout</button></div>
+<div class="tabs no-print" id="tabs"></div>
+<div id="tabContent"></div>
+</section>
+</main>
+<footer><b id="footName"></b><br><span id="footContact"></span><br><span class="muted" style="color:#cfd3e6">Offline website & business software — data stays on this device.</span></footer>
+
+<script>
+const CONFIG = {"name": "Tuition Centre", "category": "Education", "slug": "tuitioncentre", "special": "Students & Monthly Fees", "fields": ["Student", "Class", "Subjects", "Monthly Fee", "Paid", "Balance"], "items": [{"name": "Primary Tuition Monthly", "price": 3000, "stock": 80}, {"name": "Matric Tuition Monthly", "price": 5000, "stock": 60}, {"name": "Home Tuition Monthly", "price": 15000, "stock": 20}, {"name": "Test Session", "price": 1000, "stock": 50}]};
+const KEY = "offline-business-" + CONFIG.slug;
+let role = "";
+function seed(){return {settings:{name:CONFIG.name,phone:"0300-0000000",address:"Your business address",currency:"Rs",tax:0,pin:"1234"},
+items:CONFIG.items.map((x,i)=>({id:Date.now()+i,name:x.name,price:x.price,cost:Math.round(x.price*0.7),stock:x.stock})),
+customers:[],suppliers:[],sales:[],purchases:[],expenses:[],employees:[],special:[],orders:[],audit:[]};}
+let db;
+try{db=JSON.parse(localStorage.getItem(KEY))||seed();}catch(e){db=seed();}
+if(!db.settings||!db.items) db=seed();
+function save(){localStorage.setItem(KEY,JSON.stringify(db));}
+function money(n){return db.settings.currency+" "+Number(n||0).toLocaleString();}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function today(){return new Date().toISOString().slice(0,10);}
+function audit(msg){db.audit.unshift({date:new Date().toLocaleString(),role:role,msg:msg});db.audit=db.audit.slice(0,100);}
+
+function renderPublic(){
+ document.getElementById("brand").textContent=db.settings.name;
+ document.getElementById("catBadge").textContent=CONFIG.category;
+ document.getElementById("heroTitle").textContent=db.settings.name;
+ document.getElementById("heroText").textContent="Welcome to "+db.settings.name+". Browse our services, place an order or booking, and manage the complete business offline — billing, stock, customers, accounts, employees and reports in one place.";
+ document.getElementById("footName").textContent=db.settings.name;
+ document.getElementById("footContact").textContent=db.settings.phone+" • "+db.settings.address;
+ document.getElementById("serviceGrid").innerHTML=db.items.map(x=>`<div class="card"><h3>${esc(x.name)}</h3><div class="price">${money(x.price)}</div><p class="muted">${x.stock>0?"Available":"Out of stock"}</p><button class="btn primary" onclick="pickService('${esc(x.name).replace(/'/g,"\\'")}')">Order / Book</button></div>`).join("");
+ document.getElementById("orderService").innerHTML=db.items.map(x=>`<option>${esc(x.name)}</option>`).join("");
+}
+function pickService(name){document.getElementById("orderService").value=name;document.getElementById("order").scrollIntoView();}
+document.getElementById("orderForm").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target);
+ db.orders.unshift({id:Date.now(),date:today(),name:f.get("name"),phone:f.get("phone"),service:f.get("service"),qty:+f.get("qty"),details:f.get("details"),status:"New"});
+ save();e.target.reset();document.getElementById("orderMsg").textContent="Saved successfully. We will contact you soon.";});
+
+function showPublic(){["loginView","adminView"].forEach(id=>document.getElementById(id).classList.add("hidden"));document.getElementById("publicView").classList.remove("hidden");}
+function showLogin(){document.getElementById("publicView").classList.add("hidden");document.getElementById("adminView").classList.add("hidden");document.getElementById("loginView").classList.remove("hidden");}
+function login(){const p=document.getElementById("pin").value;role=document.getElementById("role").value;
+ if(p!==db.settings.pin){document.getElementById("loginMsg").textContent=" Wrong PIN.";return;}
+ audit("Login");save();document.getElementById("loginView").classList.add("hidden");document.getElementById("adminView").classList.remove("hidden");
+ document.getElementById("roleLabel").textContent=role;buildTabs();showTab("Dashboard");}
+function logout(){role="";showPublic();}
+
+const TABS=["Dashboard","POS Billing","Inventory","Customers","Suppliers","Purchases","Accounting","Employees","Students & Monthly Fees","Orders","Reports","Settings","Backup"];
+function visibleTabs(){return TABS.filter(t=>!(role==="Employee"&&["Accounting","Reports","Settings","Backup"].includes(t)));}
+function buildTabs(){document.getElementById("tabs").innerHTML=visibleTabs().map(t=>`<button data-tab="${esc(t)}" onclick="showTab('${esc(t).replace(/'/g,"\\'")}')">${esc(t)}</button>`).join("");}
+function showTab(t){document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
+ const el=document.getElementById("tabContent");
+ if(t==="Dashboard")el.innerHTML=dashboard();
+ else if(t==="POS Billing")el.innerHTML=pos();
+ else if(t==="Inventory")el.innerHTML=crud("items","Inventory / Services",[["name","Item / Service Name","text"],["price","Sale Price","number"],["cost","Cost Price","number"],["stock","Stock Qty","number"]]);
+ else if(t==="Customers")el.innerHTML=crud("customers","Customers",[["name","Customer Name","text"],["phone","Phone","text"],["address","Address","text"],["credit","Credit Limit","number"]]);
+ else if(t==="Suppliers")el.innerHTML=crud("suppliers","Suppliers",[["name","Supplier Name","text"],["phone","Phone","text"],["address","Address","text"]]);
+ else if(t==="Purchases")el.innerHTML=purchases();
+ else if(t==="Accounting")el.innerHTML=accounting();
+ else if(t==="Employees")el.innerHTML=employees();
+ else if(t===CONFIG.special)el.innerHTML=special();
+ else if(t==="Orders")el.innerHTML=orders();
+ else if(t==="Reports")el.innerHTML=reports();
+ else if(t==="Settings")el.innerHTML=settings();
+ else if(t==="Backup")el.innerHTML=backup();
+}
+function totals(){const sales=db.sales.reduce((a,x)=>a+x.total,0),paid=db.sales.reduce((a,x)=>a+x.paid,0),
+ purch=db.purchases.reduce((a,x)=>a+x.total,0),purchPaid=db.purchases.reduce((a,x)=>a+x.paid,0),
+ exp=db.expenses.reduce((a,x)=>a+x.amount,0),todaySales=db.sales.filter(x=>x.date===today()).reduce((a,x)=>a+x.total,0),
+ stockValue=db.items.reduce((a,x)=>a+x.cost*x.stock,0),low=db.items.filter(x=>x.stock<=5).length;
+ return {sales,paid,outstanding:sales-paid,purch,payable:purch-purchPaid,exp,profit:sales-purch-exp,todaySales,stockValue,low};}
+function dashboard(){const t=totals();const cards=[["Today Sales",money(t.todaySales)],["Total Sales",money(t.sales)],["Outstanding (Udhaar)",money(t.outstanding)],
+["Supplier Payable",money(t.payable)],["Expenses",money(t.exp)],["Profit / Loss",money(t.profit)],["Stock Value",money(t.stockValue)],["Low Stock Items",t.low],
+["Customers",db.customers.length],["New Orders",db.orders.filter(x=>x.status==="New").length]];
+ return `<div class="grid">${cards.map(c=>`<div class="card"><div class="muted">${c[0]}</div><div class="stat">${c[1]}</div></div>`).join("")}</div>
+ <h3>Recent Sales</h3>${table(db.sales.slice(0,10),["date","invoice","customer","item","qty","total","paid","balance"])}`;}
+function table(rows,cols){if(!rows.length)return `<div class="card muted">No records yet.</div>`;
+ return `<div style="overflow:auto"><table><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr>${rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c])}</td>`).join("")}</tr>`).join("")}</table></div>`;}
+function delBtn(type,id){return role==="Employee"?"":`<button class="btn small" onclick="delRec('${type}',${id})">Delete</button>`;}
+function delRec(type,id){if(!confirm("Delete this record?"))return;db[type]=db[type].filter(x=>x.id!==id);audit("Deleted "+type);save();renderPublic();showTab(document.querySelector("#tabs button.active")?.dataset.tab||"Dashboard");}
+
+function crud(type,title,fields){
+ const form=`<div class="card"><h3>Add ${esc(title)}</h3><form onsubmit="addCrud(event,'${type}',${JSON.stringify(fields.map(f=>f[0]))})"><div class="row">
+ ${fields.map(f=>`<div><label>${f[1]}</label><input name="${f[0]}" type="${f[2]}" ${f[2]==="number"?'min="0" step="any"':""} required></div>`).join("")}</div>
+ <button class="btn primary">Save</button></form></div>`;
+ const cols=fields.map(f=>f[0]);
+ const rows=db[type].map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c])}</td>`).join("")}<td>${delBtn(type,r.id)}</td></tr>`).join("");
+ return form+`<h3>${esc(title)} (${db[type].length})</h3><div style="overflow:auto"><table><tr>${fields.map(f=>`<th>${f[1]}</th>`).join("")}<th></th></tr>${rows}</table></div>`;}
+function addCrud(e,type,keys){e.preventDefault();const f=new FormData(e.target);const r={id:Date.now()};
+ keys.forEach(k=>{const v=f.get(k);r[k]=isNaN(v)||v===""||k==="phone"?v:+v;});db[type].unshift(r);audit("Added "+type);save();renderPublic();
+ showTab(document.querySelector("#tabs button.active").dataset.tab);}
+
+function pos(){return `<div class="card"><h3>POS Billing / Sale</h3><form onsubmit="makeSale(event)"><div class="row">
+<div><label>Customer Name</label><input name="customer" required></div>
+<div><label>Item / Service</label><select name="itemId">${db.items.map(x=>`<option value="${x.id}">${esc(x.name)} — ${money(x.price)} (Stock ${x.stock})</option>`).join("")}</select></div>
+<div><label>Quantity</label><input name="qty" type="number" min="1" value="1" required></div>
+<div><label>Discount %</label><input name="discount" type="number" min="0" max="100" value="0"></div>
+<div><label>Tax %</label><input name="tax" type="number" min="0" value="${db.settings.tax}"></div>
+<div><label>Amount Paid</label><input name="paid" type="number" min="0" step="any" value="0"></div>
+<div><label>Payment Method</label><select name="method"><option>Cash</option><option>Bank</option><option>Card</option><option>Credit (Udhaar)</option></select></div>
+</div><button class="btn primary">Create Invoice & Save Sale</button></form><div id="invoice"></div></div>
+<h3>Sales History</h3>${table(db.sales,["date","invoice","customer","item","qty","total","paid","balance","method"])}`;}
+function makeSale(e){e.preventDefault();const f=new FormData(e.target);const item=db.items.find(x=>x.id==f.get("itemId"));
+ const qty=+f.get("qty");if(!item||qty>item.stock){alert("Not enough stock.");return;}
+ const sub=item.price*qty,disc=sub*(+f.get("discount")||0)/100,tax=(sub-disc)*(+f.get("tax")||0)/100,total=Math.round(sub-disc+tax),paid=+f.get("paid")||0;
+ item.stock-=qty;const sale={id:Date.now(),date:today(),invoice:"INV-"+(1000+db.sales.length+1),customer:f.get("customer"),item:item.name,qty,total,paid,balance:total-paid,method:f.get("method")};
+ db.sales.unshift(sale);audit("Sale "+sale.invoice);save();renderPublic();showTab("POS Billing");
+ document.getElementById("invoice").innerHTML=`<div class="notice"><h3>${esc(db.settings.name)} — Invoice ${sale.invoice}</h3>
+ Customer: ${esc(sale.customer)}<br>Item: ${esc(sale.item)} x ${qty}<br><b>Total: ${money(total)}</b><br>Paid: ${money(paid)}<br>Balance: ${money(total-paid)}<br><br>
+ <button class="btn dark no-print" onclick="window.print()">Print Invoice</button></div>`;}
+
+function purchases(){return `<div class="card"><h3>Add Purchase</h3><form onsubmit="addPurchase(event)"><div class="row">
+<div><label>Supplier</label><input name="supplier" required></div>
+<div><label>Item</label><select name="itemId">${db.items.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></div>
+<div><label>Quantity</label><input name="qty" type="number" min="1" value="1" required></div>
+<div><label>Rate / Cost</label><input name="rate" type="number" min="0" step="any" required></div>
+<div><label>Amount Paid</label><input name="paid" type="number" min="0" step="any" value="0"></div></div>
+<button class="btn primary">Save Purchase (Stock Auto-Increase)</button></form></div>
+<h3>Purchases History</h3>${table(db.purchases,["date","supplier","item","qty","rate","total","paid","balance"])}`;}
+function addPurchase(e){e.preventDefault();const f=new FormData(e.target);const item=db.items.find(x=>x.id==f.get("itemId"));const qty=+f.get("qty"),rate=+f.get("rate"),paid=+f.get("paid")||0;
+ item.stock+=qty;item.cost=rate;db.purchases.unshift({id:Date.now(),date:today(),supplier:f.get("supplier"),item:item.name,qty,rate,total:qty*rate,paid,balance:qty*rate-paid});
+ audit("Purchase");save();renderPublic();showTab("Purchases");}
+
+function accounting(){const t=totals();return `<div class="grid">
+<div class="card"><div class="muted">Revenue</div><div class="stat">${money(t.sales)}</div></div>
+<div class="card"><div class="muted">Purchases</div><div class="stat">${money(t.purch)}</div></div>
+<div class="card"><div class="muted">Expenses</div><div class="stat">${money(t.exp)}</div></div>
+<div class="card"><div class="muted">Profit / Loss</div><div class="stat">${money(t.profit)}</div></div></div>
+<div class="card" style="margin-top:16px"><h3>Add Expense</h3><form onsubmit="addCrud(event,'expenses',['title','amount','note'])"><div class="row">
+<div><label>Expense Title</label><input name="title" placeholder="Rent / Salary / Bill" required></div>
+<div><label>Amount</label><input name="amount" type="number" min="0" step="any" required></div>
+<div><label>Note</label><input name="note"></div></div><button class="btn primary">Save Expense</button></form></div>
+<h3>Expenses</h3>${table(db.expenses,["title","amount","note"])}`;}
+
+function employees(){const rows=db.employees.map(x=>({...x,payable:Math.round((x.salary/30)*x.present-x.advance)}));
+ return crud("employees","Employees & Payroll",[["name","Employee Name","text"],["job","Job / Role","text"],["phone","Phone","text"],["salary","Monthly Salary","number"],["advance","Advance","number"],["present","Present Days","number"]])
+ +`<h3>Payable Salary</h3>${table(rows,["name","job","salary","advance","present","payable"])}`;}
+
+function special(){const fields=CONFIG.fields;
+ const form=`<div class="card"><h3>${esc(CONFIG.special)}</h3><p class="muted">Specialized module for ${esc(CONFIG.name)}.</p>
+ <form onsubmit="addSpecial(event)"><div class="row">${fields.map((f,i)=>`<div><label>${esc(f)}</label><input name="f${i}" required></div>`).join("")}</div>
+ <button class="btn primary">Save Record</button></form></div>`;
+ const rows=db.special.map(r=>`<tr>${fields.map((f,i)=>`<td>${esc(r["f"+i])}</td>`).join("")}<td>${delBtn("special",r.id)}</td></tr>`).join("");
+ return form+`<h3>Records (${db.special.length})</h3><div style="overflow:auto"><table><tr>${fields.map(f=>`<th>${esc(f)}</th>`).join("")}<th></th></tr>${rows}</table></div>`;}
+function addSpecial(e){e.preventDefault();const f=new FormData(e.target);const r={id:Date.now()};
+ CONFIG.fields.forEach((x,i)=>r["f"+i]=f.get("f"+i));db.special.unshift(r);audit(CONFIG.special);save();showTab(CONFIG.special);}
+
+function orders(){const rows=db.orders.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.name)}</td><td>${esc(r.phone)}</td><td>${esc(r.service)}</td><td>${esc(r.qty)}</td><td>${esc(r.details)}</td>
+<td><select onchange="orderStatus(${r.id},this.value)">${["New","Confirmed","In Progress","Completed","Cancelled"].map(s=>`<option ${s===r.status?"selected":""}>${s}</option>`).join("")}</select></td><td>${delBtn("orders",r.id)}</td></tr>`).join("");
+ return `<h3>Website Orders / Bookings (${db.orders.length})</h3><div style="overflow:auto"><table><tr><th>Date</th><th>Name</th><th>Phone</th><th>Service</th><th>Qty</th><th>Details</th><th>Status</th><th></th></tr>${rows}</table></div>`;}
+function orderStatus(id,s){const o=db.orders.find(x=>x.id===id);if(o)o.status=s;save();}
+
+function reports(){const t=totals();return `<div class="card"><h3>Reports</h3>
+<p>Total Sales: <b>${money(t.sales)}</b> &nbsp; Purchases: <b>${money(t.purch)}</b> &nbsp; Expenses: <b>${money(t.exp)}</b> &nbsp; Profit: <b>${money(t.profit)}</b></p>
+<p>Outstanding: <b>${money(t.outstanding)}</b> &nbsp; Supplier Payable: <b>${money(t.payable)}</b> &nbsp; Stock Value: <b>${money(t.stockValue)}</b></p>
+<button class="btn primary" onclick="exportCSV('sales')">Export Sales CSV</button>
+<button class="btn" onclick="exportCSV('purchases')">Export Purchases CSV</button>
+<button class="btn" onclick="exportCSV('items')">Export Inventory CSV</button>
+<button class="btn" onclick="exportCSV('customers')">Export Customers CSV</button>
+<button class="btn dark" onclick="window.print()">Print Report</button></div>
+<h3>Audit Log</h3>${table(db.audit,["date","role","msg"])}`;}
+function exportCSV(type){const rows=db[type];if(!rows.length){alert("No data to export.");return;}
+ const cols=Object.keys(rows[0]);const csv=[cols.join(",")].concat(rows.map(r=>cols.map(c=>'"'+String(r[c]??"").replace(/"/g,'""')+'"').join(","))).join("\n");
+ download(new Blob([csv],{type:"text/csv"}),CONFIG.slug+"-"+type+".csv");}
+function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);}
+
+function settings(){const s=db.settings;return `<div class="card"><h3>Settings</h3><form onsubmit="saveSettings(event)"><div class="row">
+<div><label>Business Name</label><input name="name" value="${esc(s.name)}" required></div>
+<div><label>Phone</label><input name="phone" value="${esc(s.phone)}"></div>
+<div><label>Address</label><input name="address" value="${esc(s.address)}"></div>
+<div><label>Currency</label><input name="currency" value="${esc(s.currency)}"></div>
+<div><label>Default Tax %</label><input name="tax" type="number" min="0" step="any" value="${s.tax}"></div>
+<div><label>Login PIN</label><input name="pin" value="${esc(s.pin)}" required></div></div>
+<button class="btn primary">Save Settings</button></form>
+<hr><button class="btn" onclick="if(confirm('Reset ALL data of this business?')){localStorage.removeItem(KEY);location.reload();}">Reset All Data</button></div>`;}
+function saveSettings(e){e.preventDefault();const f=new FormData(e.target);
+ ["name","phone","address","currency","pin"].forEach(k=>db.settings[k]=f.get(k));db.settings.tax=+f.get("tax")||0;
+ audit("Settings updated");save();renderPublic();alert("Settings saved.");}
+
+function backup(){return `<div class="card"><h3>Backup & Restore (Offline)</h3>
+<p class="muted">Download a backup file of this business only. Restore validates the file and asks before replacing data.</p>
+<button class="btn primary" onclick="download(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),CONFIG.slug+'-backup.json')">Download Backup</button>
+<p><label>Restore Backup File</label><input type="file" accept=".json,application/json" onchange="restoreBackup(event)"></p></div>`;}
+function restoreBackup(e){const file=e.target.files[0];if(!file)return;const r=new FileReader();
+ r.onload=()=>{try{const data=JSON.parse(r.result);if(!data.settings||!data.items)throw new Error("bad");
+ if(!confirm("Replace current data with this backup?"))return;db=data;save();renderPublic();alert("Backup restored.");showTab("Dashboard");}
+ catch(err){alert("Invalid backup file.");}};r.readAsText(file);}
+
+save();renderPublic();
+</script></body></html>
